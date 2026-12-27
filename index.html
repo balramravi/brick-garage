@@ -1,0 +1,1331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brick Garage: build a brick car with your hands</title>
+<meta name="description" content="Build a mini car from snap-together bricks with your hands. Pinch, move and let go to snap. Runs in your browser, with a mouse mode too." />
+<meta name="author" content="Balram Ravi" />
+<link rel="canonical" href="https://balramravi.github.io/brick-garage/" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='7' y='6' width='7' height='6' rx='1.5' fill='%23b3231f'/%3E%3Crect x='18' y='6' width='7' height='6' rx='1.5' fill='%23b3231f'/%3E%3Crect x='3' y='11' width='26' height='15' rx='3' fill='%23d9302c'/%3E%3C/svg%3E" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Brick Garage" />
+<meta property="og:description" content="Build a mini car from snap-together bricks with your hands. Pinch, move and let go to snap. Runs in your browser, with a mouse mode too." />
+<meta property="og:url" content="https://balramravi.github.io/brick-garage/" />
+<meta property="og:image" content="https://balramravi.github.io/brick-garage/images/preview.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  :root {
+    --bg: #f3ede3;
+    --panel: rgba(255, 255, 255, .86);
+    --ink: #1f2024;
+    --muted: #6d6a64;
+    --line: rgba(31, 32, 36, .12);
+    --accent: #f5c518;
+    --red: #d9302c;
+    --brick: #d9302c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+  #three, #overlay { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #overlay { pointer-events: none; z-index: 6; } /* menus draw above the panels */
+  button { font: inherit; font-size: 13px; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--line);
+    border-radius: 12px; padding: 9px 12px; cursor: pointer; transition: transform .1s, box-shadow .15s, background .15s; }
+  button:hover, button.hh { background: #fff8d6; box-shadow: 0 0 0 3px rgba(245, 197, 24, .55); }
+  button:active { transform: scale(.97); }
+  button.primary { background: var(--accent); border-color: transparent; }
+  button:disabled { opacity: .5; cursor: default; }
+
+  .top { position: fixed; left: 16px; top: 14px; display: flex; gap: 10px; align-items: center; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 18px; letter-spacing: -.01em; }
+  .logo { width: 26px; height: 18px; background: var(--red); border-radius: 4px; position: relative; }
+  .logo::before, .logo::after { content: ""; position: absolute; top: -4px; width: 8px; height: 5px; background: var(--red); border-radius: 2px 2px 0 0; }
+  .logo::before { left: 4px; } .logo::after { right: 4px; }
+  .pill { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+  .pill.live { color: #1f7a3d; } .pill.hold { color: #a46b00; background: #fff4c7; }
+
+  .panel { position: fixed; z-index: 5; background: var(--panel); backdrop-filter: blur(10px); border: 1px solid var(--line);
+    border-radius: 18px; padding: 12px; box-shadow: 0 8px 30px rgba(60, 40, 10, .08); transition: box-shadow .15s, border-color .15s; }
+  .panel.trash { border-color: var(--red); box-shadow: 0 0 0 4px rgba(217, 48, 44, .25); }
+  .label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 2px 2px 8px; }
+  #tray { left: 16px; top: 58px; width: 176px; }
+  .shapes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+  .shapes button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; min-height: 64px; justify-content: center; color: var(--brick); touch-action: none; }
+  .shapes button span { color: var(--ink); font-size: 11px; }
+  .shapes button.sel, .colors button.sel { background: #fff4c7; border-color: #d9a400; }
+  .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+  .colors button { height: 34px; padding: 0; border-radius: 10px; }
+  .colors button i { display: block; width: 20px; height: 20px; margin: auto; border-radius: 6px; border: 1px solid rgba(0,0,0,.15); }
+  .wide { width: 100%; }
+  .trashhint { display: none; text-align: center; color: var(--red); font-weight: 700; font-size: 12px; margin-top: 8px; }
+  .panel.trash .trashhint { display: block; }
+  .gest { font-size: 11px; line-height: 1.5; color: var(--muted); margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .gest b { color: var(--ink); }
+
+  #guide { right: 16px; top: 14px; width: 250px; }
+  #stepText { font-size: 15px; font-weight: 700; line-height: 1.3; min-height: 40px; }
+  #stepSub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .bar { height: 8px; border-radius: 99px; background: rgba(0,0,0,.08); overflow: hidden; margin: 10px 0 12px; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), #f39c12); transition: width .3s; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+
+  .bottom { position: fixed; left: 16px; right: 16px; bottom: 14px; z-index: 5; display: flex; gap: 8px; align-items: center; pointer-events: none; }
+  .bottom > * { pointer-events: auto; }
+  .bottom { flex-direction: column; }
+  .views { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 6px; }
+  .views button { padding: 8px 11px; }
+  .views button.sel { background: #fff4c7; border-color: #d9a400; }
+  .hint { font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; text-align: center; max-width: 560px; }
+
+  #video { position: fixed; right: 16px; bottom: 14px; width: 176px; height: 99px; object-fit: cover; transform: scaleX(-1);
+    border-radius: 14px; border: 2px solid #fff; box-shadow: 0 6px 20px rgba(0,0,0,.15); z-index: 5; display: none; background: #000; }
+  body.cam #video { display: block; }
+
+  #driveHud { display: none; position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 5; gap: 10px; align-items: center; }
+  #speed { font-variant-numeric: tabular-nums; min-width: 86px; text-align: center; }
+  body.drive #driveHud { display: flex; }
+  body.drive #tray, body.drive #guide, body.drive .bottom button { display: none; }
+
+  .tut-btn { padding: 5px 10px; font-size: 12px; border-radius: 999px; }
+  body.tutorial #guide, body.tutorial #driveBtn, body.tutorial #hint, body.tutorial #tutBtn { display: none; }
+  #tutExit { display: none; background: #fff; border-color: rgba(217,48,44,.35); color: var(--red); }
+  body.tutorial #tutExit { display: inline-block; }
+  body.tut-finished #tutExit { display: none; }
+  #exitAsk { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(243,237,227,.6); backdrop-filter: blur(3px); padding: 16px; }
+  #exitAsk[hidden] { display: none; }
+  #exitAsk .card { background: #fff; border-radius: 20px; padding: 22px; max-width: 380px; text-align: center; box-shadow: 0 20px 60px rgba(60,40,10,.18); }
+  #exitAsk h3 { margin: 0 0 8px; font-size: 19px; }
+  #exitAsk p { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  #exitAsk .btns { display: flex; gap: 8px; justify-content: center; }
+  #exitAsk button { padding: 11px 16px; font-size: 14px; }
+  #exitYes { color: var(--red); }
+  #coach { position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 7; width: min(460px, calc(100% - 32px));
+    background: #fff; border-radius: 20px; padding: 14px 16px; box-shadow: 0 14px 40px rgba(60,40,10,.22); border: 2px solid var(--accent); pointer-events: none; }
+  #coach[hidden], #spot[hidden], #tutDone[hidden] { display: none; }
+  .coach-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #a46b00; margin-bottom: 8px; }
+  .dots { display: flex; gap: 4px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,.12); }
+  .dots i.done { background: #2f9e44; } .dots i.cur { background: var(--accent); box-shadow: 0 0 0 2px rgba(245,197,24,.35); }
+  .coach-body { display: flex; gap: 14px; align-items: center; }
+  .coach-ill { font-size: 44px; width: 64px; height: 64px; flex: none; display: grid; place-items: center; background: #fff8d6; border-radius: 16px; animation: ill 1.4s ease-in-out infinite; }
+  .coach-ill.pinch { animation: pinchy 1.1s ease-in-out infinite; }
+  .coach-ill.wave { animation: wave 1.2s ease-in-out infinite; }
+  .coach-ill.squeeze { animation: squeeze 1s ease-in-out infinite; }
+  @keyframes ill { 50% { transform: translateY(-4px); } }
+  @keyframes pinchy { 0%, 100% { transform: scale(1); } 50% { transform: scale(.82); } }
+  @keyframes wave { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
+  @keyframes squeeze { 0%, 100% { transform: scale(1.05); } 50% { transform: scale(.88); } }
+  #coach h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.01em; }
+  #coach p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  .coach-ok { display: none; position: absolute; inset: 0; border-radius: 18px; background: #2f9e44; color: #fff; font-size: 24px; font-weight: 800; place-items: center; }
+  #coach.passed .coach-ok { display: grid; animation: pop .35s ease-out; }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } }
+  #spot { position: fixed; z-index: 6; pointer-events: none; border: 3px solid var(--accent); border-radius: 16px; box-shadow: 0 0 0 6px rgba(245,197,24,.25);
+    animation: spot 1s ease-in-out infinite; transition: left .2s, top .2s, width .2s, height .2s; }
+  @keyframes spot { 50% { box-shadow: 0 0 0 14px rgba(245,197,24,.08); } }
+  #tutDone { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; background: rgba(243,237,227,.7); backdrop-filter: blur(4px); padding: 16px; }
+  #tutDone .card { background: #fff; border-radius: 24px; padding: 26px; max-width: 440px; text-align: center; box-shadow: 0 20px 60px rgba(60,40,10,.15); }
+  #tutDone .big { font-size: 48px; } #tutDone h2 { margin: 6px 0; }
+  #tutDone p { color: var(--muted); margin: 0 0 10px; }
+  #tutDone ul { text-align: left; font-size: 13px; line-height: 1.7; margin: 0 0 18px; padding-left: 18px; }
+  #tutDone button { font-size: 15px; padding: 12px 20px; }
+  #toast { position: fixed; left: 50%; top: 64px; transform: translateX(-50%) translateY(-10px); z-index: 8; background: var(--ink); color: #fff;
+    font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 999px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+
+  #start { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(243, 237, 227, .82); backdrop-filter: blur(6px); padding: 16px; }
+  #start .card { background: #fff; border-radius: 24px; padding: 28px; max-width: 440px; text-align: center; box-shadow: 0 20px 60px rgba(60,40,10,.15); }
+  #start h1 { margin: 0 0 8px; font-size: 30px; letter-spacing: -.02em; }
+  #start p { color: var(--muted); line-height: 1.5; margin: 0 0 20px; }
+  #start .btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  #start button { font-size: 15px; padding: 12px 18px; }
+  #start .credit { font-size: 12.5px; margin: 14px 0 0; color: var(--muted); }
+  #start .credit a { color: var(--ink); font-weight: 600; text-underline-offset: 3px; }
+  #err { color: var(--red); font-size: 13px; margin-top: 12px; min-height: 1em; }
+
+  @media (max-width: 760px) {
+    #tray { width: 132px; padding: 8px; }
+    .shapes button { min-height: 52px; }
+    #guide { top: 56px; right: 16px; width: 200px; padding: 10px; }
+    #guide .row button { padding: 7px 6px; font-size: 12px; }
+    .views button { padding: 7px 9px; }
+    #video { width: 120px; height: 68px; }
+    .hint { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="three"></canvas>
+<canvas id="overlay"></canvas>
+
+<div class="top">
+  <div class="brand"><span class="logo"></span>Brick Garage</div>
+  <span id="status" class="pill">Mouse mode</span>
+  <button id="tutBtn" class="tut-btn" title="Replay the tutorial">? Tutorial</button>
+  <button id="tutExit" class="tut-btn exit" title="Leave the tutorial">✕ Exit tutorial</button>
+</div>
+
+<div id="coach" hidden>
+  <div class="coach-head"><span id="coachStep">Tutorial</span><span class="dots" id="coachDots"></span></div>
+  <div class="coach-body">
+    <div class="coach-ill" id="coachIll">✋</div>
+    <div><h3 id="coachTitle"></h3><p id="coachText"></p></div>
+  </div>
+  <div class="coach-ok">✓ Nice!</div>
+</div>
+<div id="spot" hidden></div>
+<div id="exitAsk" hidden>
+  <div class="card">
+    <h3>Exit the tutorial?</h3>
+    <p>You can start building right away. The tutorial will show again next time until you finish it, or replay it anytime with <b>? Tutorial</b>.</p>
+    <div class="btns"><button id="exitKeep" class="primary">Keep learning</button><button id="exitYes">Exit tutorial</button></div>
+  </div>
+</div>
+<div id="tutDone" hidden>
+  <div class="card">
+    <div class="big">🎉</div>
+    <h2>You're ready to build!</h2>
+    <p>You passed the tutorial. Here's your cheat sheet:</p>
+    <ul id="cheat"></ul>
+    <button id="tutFinish" class="primary">Start building the car ▶</button>
+  </div>
+</div>
+
+<aside id="tray" class="panel">
+  <div class="label">Bricks</div>
+  <div id="shapes" class="shapes"></div>
+  <div class="label">Colors</div>
+  <div id="colors" class="colors"></div>
+  <button id="rotBtn" class="wide">⟳ Rotate brick</button>
+  <button id="addModeBtn" class="wide" style="margin-top:6px" title="How new bricks are added on the plate"></button>
+  <div class="trashhint">Release here to remove</div>
+  <div class="gest"><b>Hand menus</b><br>✋ Open your other hand → palette<br>🤏 Hold a pinch on the plate → new brick<br>✊ Hold a fist → quick menu<br>Hover a held brick on a swatch to repaint it<br>🤏🤏 Pinch with both hands → zoom, twist &amp; pan the view</div>
+</aside>
+
+<aside id="guide" class="panel">
+  <div class="label">Build guide · Mini roadster</div>
+  <div id="stepText">Step 1</div>
+  <div id="stepSub"></div>
+  <div class="bar"><i id="bar"></i></div>
+  <div class="row"><button id="guideBtn">Guide: on</button><button id="autoBtn">Auto-build</button></div>
+  <div class="row"><button id="clearBtn">Clear</button><button id="driveBtn" class="primary">Drive ▶</button></div>
+</aside>
+
+<div class="bottom">
+  <span class="hint" id="hint"></span>
+  <div class="views">
+    <button id="viewL" title="Turn left">◀</button>
+    <button data-view="3d" class="sel">3D</button><button data-view="front">Front</button><button data-view="side">Side</button><button data-view="top">Top</button>
+    <button id="spinBtn" title="Turntable">360°</button>
+    <button id="viewR" title="Turn right">▶</button>
+  </div>
+</div>
+
+<div id="driveHud"><span id="speed" class="pill">0 km/h</span><button id="exitDrive" class="primary">◀ Back to garage</button></div>
+<video id="video" playsinline muted></video>
+<div id="toast"></div>
+
+<div id="start">
+  <div class="card">
+    <h1>Brick Garage</h1>
+    <p>Build a mini car out of snap-together bricks with your hands. Pinch a brick to pick it up, move your hand, and let go to snap it onto the studs. Camera frames stay in your browser.</p>
+    <div class="btns"><button id="camBtn" class="primary">Use my hands (camera)</button><button id="mouseBtn">Use mouse</button></div>
+    <div id="err"></div>
+    <p class="credit">Designed by <a href="https://balramravi.com/#ai-workflow">Balram Ravi</a>. Built with Claude Code.</p>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+const { PI } = Math;
+let mode = "build";
+let grab = null; // { obj, src, existing, home }
+// Tutorial listens to these app events (defined further down).
+let emit = () => {};
+// Adding control: on the plate a pinch must be held before a new brick appears, with a cooldown between adds.
+const HOLD_ADD = 0.35, ADD_COOLDOWN = 0.6;
+let addHold = null, lastAddT = -1e9;
+let addMode = "hold"; // "hold" = hold a pinch on the plate, "tray" = only from the tray / menus
+try { addMode = localStorage.getItem("brickAddMode") || "hold"; } catch {}
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---------- Brick system ----------
+const BH = 1.2;                 // brick height relative to 1 stud pitch (real bricks are 9.6mm : 8mm)
+const GX = 16, GZ = 10, GY = 10; // baseplate studs x, z and max layers
+const SHAPES = {
+  "1x1": { w: 1, d: 1, label: "1×1" }, "1x2": { w: 1, d: 2, label: "1×2" }, "1x4": { w: 1, d: 4, label: "1×4" },
+  "2x2": { w: 2, d: 2, label: "2×2" }, "2x4": { w: 2, d: 4, label: "2×4" }, "slope": { w: 2, d: 4, label: "Windshield" },
+  "wheel": { w: 1, d: 1, label: "Wheel" },
+};
+const COLORS = { red: "#d9302c", yellow: "#f5c518", blue: "#1f6fd1", green: "#2f9e44", white: "#f4f4f0",
+  black: "#2a2b2f", gray: "#9ba1a8", clear: "#bfe6ff", glow: "#fff3b0" };
+const COLOR_NAMES = { clear: "clear", glow: "light" };
+const foot = (shape, rot) => { const s = SHAPES[shape]; return rot % 2 ? { fw: s.d, fd: s.w } : { fw: s.w, fd: s.d }; };
+
+// The car: [shape, color, x, y(layer), z, rot] — in build order like an instruction booklet.
+const BLUEPRINT = [
+  ["2x4", "black", 3, 0, 3, 1], ["2x4", "black", 3, 0, 5, 1], ["2x4", "black", 7, 0, 3, 1], ["2x4", "black", 7, 0, 5, 1],
+  ["2x2", "black", 11, 0, 3, 0], ["2x2", "black", 11, 0, 5, 0],
+  ["wheel", "gray", 4, 0, 2, 0], ["wheel", "gray", 4, 0, 7, 0], ["wheel", "gray", 11, 0, 2, 0], ["wheel", "gray", 11, 0, 7, 0],
+  ["2x2", "red", 3, 1, 3, 0], ["2x2", "red", 3, 1, 5, 0],
+  ["2x4", "red", 5, 1, 3, 1], ["2x4", "red", 5, 1, 5, 1], ["2x4", "red", 9, 1, 3, 1], ["2x4", "red", 9, 1, 5, 1],
+  ["1x1", "yellow", 3, 2, 3, 0], ["1x1", "yellow", 3, 2, 6, 0], ["1x2", "red", 3, 2, 4, 0],
+  ["2x4", "red", 4, 2, 3, 0],
+  ["1x4", "red", 6, 2, 3, 1], ["1x4", "red", 6, 2, 6, 1],
+  ["1x2", "black", 7, 2, 4, 0],
+  ["1x4", "black", 10, 2, 3, 0], ["1x4", "red", 11, 2, 3, 0],
+  ["1x1", "glow", 12, 2, 3, 0], ["1x1", "glow", 12, 2, 6, 0], ["1x2", "white", 12, 2, 4, 0],
+  ["slope", "clear", 10, 3, 3, 0],
+  ["1x4", "black", 3, 3, 3, 0],
+  ["1x1", "white", 5, 3, 4, 0], ["1x1", "white", 5, 3, 5, 0],
+];
+
+// ---------- Scene ----------
+const canvas = document.getElementById("three");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.setClearColor(0xf3ede3);
+
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.fog = new THREE.Fog(0xf3ede3, 40, 120);
+const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
+
+const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+sun.position.set(8, 16, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+sun.shadow.bias = -0.0005;
+scene.add(sun, sun.target, new THREE.HemisphereLight(0xffffff, 0xd8c9b0, 0.6));
+
+// Baseplate with studs
+const plateMat = new THREE.MeshPhysicalMaterial({ color: 0x3f9e4d, roughness: 0.4, clearcoat: 0.3 });
+const baseplate = new THREE.Mesh(new RoundedBoxGeometry(GX + 0.4, 0.3, GZ + 0.4, 2, 0.08), plateMat);
+baseplate.position.y = -0.15; baseplate.receiveShadow = true;
+scene.add(baseplate);
+const studGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.18, 20);
+const plateStuds = new THREE.InstancedMesh(studGeo, plateMat, GX * GZ);
+{ const m = new THREE.Matrix4(); let i = 0;
+  for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) plateStuds.setMatrixAt(i++, m.makeTranslation(x - GX / 2 + 0.5, 0.09, z - GZ / 2 + 0.5)); }
+plateStuds.receiveShadow = true;
+scene.add(plateStuds);
+
+// Drive-mode world (hidden while building)
+const road = new THREE.Group(); road.visible = false; scene.add(road);
+{ const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0xcfc4b0, roughness: 1 }));
+  ground.rotation.x = -PI / 2; ground.receiveShadow = true; road.add(ground);
+  const grid = new THREE.GridHelper(400, 100, 0xb3a68f, 0xbfb39c); grid.position.y = 0.01; road.add(grid);
+  const coneMat = new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.5 });
+  const coneGeo = new THREE.ConeGeometry(0.6, 1.6, 20);
+  for (let i = 0; i < 60; i++) {
+    const a = Math.random() * PI * 2, r = 14 + Math.random() * 80;
+    const c = new THREE.Mesh(coneGeo, coneMat); c.position.set(Math.cos(a) * r, 0.8, Math.sin(a) * r); c.castShadow = true; road.add(c);
+  } }
+
+// Materials & geometry caches
+const mats = {};
+function matFor(c) {
+  if (!mats[c]) {
+    const col = new THREE.Color(COLORS[c]);
+    mats[c] = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.3, clearcoat: 0.45, clearcoatRoughness: 0.25,
+      transparent: c === "clear", opacity: c === "clear" ? 0.42 : 1, depthWrite: c !== "clear",
+      emissive: c === "glow" ? col : 0x000000, emissiveIntensity: c === "glow" ? 0.9 : 0 });
+  }
+  return mats[c];
+}
+const geoCache = {};
+const cached = (k, fn) => geoCache[k] || (geoCache[k] = fn());
+const boxGeo = (w, d) => cached(`b${w}x${d}`, () => new RoundedBoxGeometry(w - 0.04, BH - 0.02, d - 0.04, 2, 0.05));
+const slopeGeo = (w, d) => cached(`s${w}x${d}`, () => {
+  const hx = w / 2 - 0.02, hy = BH / 2 - 0.01, s = new THREE.Shape();
+  s.moveTo(-hx, -hy); s.lineTo(hx, -hy); s.lineTo(hx, -hy + 0.3); s.lineTo(-hx + 1, hy); s.lineTo(-hx, hy); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: d - 0.04, bevelEnabled: false });
+  g.translate(0, 0, -(d - 0.04) / 2); g.computeVertexNormals(); return g;
+});
+const tireGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.7, 32);
+const hubGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.74, 20);
+
+function addMesh(parent, geo, mat, x = 0, y = 0, z = 0) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; parent.add(m); return m;
+}
+function makeBrick(shape, color, rot) {
+  const g = new THREE.Group(), inner = new THREE.Group(); g.add(inner);
+  const { w, d } = SHAPES[shape], mat = matFor(color), sy = BH / 2 + 0.09;
+  if (shape === "wheel") {
+    const spin = new THREE.Group(); spin.position.y = 0.15; inner.add(spin);
+    addMesh(spin, tireGeo, matFor("black")).rotation.x = PI / 2;
+    addMesh(spin, hubGeo, mat).rotation.x = PI / 2;
+    g.userData.spin = spin;
+  } else if (shape === "slope") {
+    addMesh(inner, slopeGeo(w, d), mat);
+    for (let j = 0; j < d; j++) addMesh(inner, studGeo, mat, -w / 2 + 0.5, sy, j - d / 2 + 0.5);
+  } else {
+    addMesh(inner, boxGeo(w, d), mat);
+    for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) addMesh(inner, studGeo, mat, i - w / 2 + 0.5, sy, j - d / 2 + 0.5);
+  }
+  inner.rotation.y = rot * PI / 2;
+  Object.assign(g.userData, { brick: true, shape, color, rot, inner, x: 0, y: 0, z: 0 });
+  return g;
+}
+function setRot(g, rot) { g.userData.rot = rot; g.userData.inner.rotation.y = rot * PI / 2; }
+function posFor(u, out = new THREE.Vector3()) {
+  const { fw, fd } = foot(u.shape, u.rot);
+  return out.set(u.x - GX / 2 + fw / 2, u.y * BH + BH / 2, u.z - GZ / 2 + fd / 2);
+}
+
+// ---------- Grid occupancy ----------
+const bricks = [];
+const occ = new Map();
+const key = (x, y, z) => `${x},${y},${z}`;
+function cellsOf(u) {
+  const { fw, fd } = foot(u.shape, u.rot), out = [];
+  for (let i = 0; i < fw; i++) for (let j = 0; j < fd; j++) out.push(key(u.x + i, u.y, u.z + j));
+  return out;
+}
+function colTop(x, z) { for (let y = GY - 1; y >= 0; y--) if (occ.has(key(x, y, z))) return y + 1; return 0; }
+function addBrick(g) { bricks.push(g); cellsOf(g.userData).forEach((k) => occ.set(k, g)); scene.add(g); }
+function detachBrick(g) {
+  const i = bricks.indexOf(g); if (i >= 0) bricks.splice(i, 1);
+  cellsOf(g.userData).forEach((k) => occ.get(k) === g && occ.delete(k));
+}
+function disposeBrick(g) { detachBrick(g); scene.remove(g); }
+function placeBrick(shape, color, rot, x, y, z, dropFrom) {
+  const g = makeBrick(shape, color, rot);
+  Object.assign(g.userData, { x, y, z });
+  posFor(g.userData, g.position);
+  dropIn(g, dropFrom ?? g.position.y + 3);
+  addBrick(g);
+  return g;
+}
+function dropIn(g, fromY) { g.userData.anim = { t: 0, from: fromY, to: posFor(g.userData).y }; }
+
+// ---------- View / camera ----------
+const view = { theta: 0.75, phi: 0.55, zoom: 1, base: 20, target: new THREE.Vector3(0, 1.4, 0) };
+let W = 0, H = 0;
+const overlay = document.getElementById("overlay"), octx = overlay.getContext("2d");
+function resize() {
+  W = innerWidth; H = innerHeight;
+  renderer.setSize(W, H, false);
+  camera.aspect = W / H; camera.updateProjectionMatrix();
+  const tanH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
+  view.base = Math.max(20, 11 / tanH);
+  overlay.width = W * devicePixelRatio; overlay.height = H * devicePixelRatio;
+  octx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+addEventListener("resize", resize); resize();
+const cam = { theta: view.theta, phi: view.phi, zoom: view.zoom, target: view.target.clone() };
+let turntable = false;
+const VIEWS = { "3d": [0.75, 0.55], front: [PI / 2, 0.22], side: [0, 0.22], top: [0.001, 1.5] };
+function setView(name) {
+  emit("view");
+  turntable = false; $("spinBtn").classList.remove("sel");
+  const [t, ph] = VIEWS[name];
+  view.theta = t + Math.round((view.theta - t) / (2 * PI)) * 2 * PI; // shortest way round
+  view.phi = ph; view.zoom = 1; view.target.set(0, 1.4, 0);
+  document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("sel", b.dataset.view === name));
+}
+function clampView() {
+  view.phi = clamp(view.phi, 0.05, 1.5); view.zoom = clamp(view.zoom, 0.35, 1.8);
+  view.target.set(clamp(view.target.x, -GX / 2, GX / 2), clamp(view.target.y, 0, 6), clamp(view.target.z, -GZ / 2, GZ / 2));
+}
+function updateBuildCamera(dt) {
+  if (turntable) view.theta += dt * 0.45;
+  clampView();
+  const k = 1 - Math.pow(0.001, dt); // frame-rate independent easing
+  cam.theta += (view.theta - cam.theta) * k; cam.phi += (view.phi - cam.phi) * k;
+  cam.zoom += (view.zoom - cam.zoom) * k; cam.target.lerp(view.target, k);
+  const r = view.base * cam.zoom, { theta, phi, target } = cam;
+  camera.position.set(target.x + r * Math.sin(theta) * Math.cos(phi), target.y + r * Math.sin(phi), target.z + r * Math.cos(theta) * Math.cos(phi));
+  camera.lookAt(target);
+}
+
+// ---------- Picking ----------
+const raycaster = new THREE.Raycaster();
+const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function castFrom(p) { raycaster.setFromCamera({ x: (p.x / W) * 2 - 1, y: -(p.y / H) * 2 + 1 }, camera); }
+function brickOf(o) { while (o && !o.userData.brick) o = o.parent; return o; }
+function pickBrick(p) {
+  castFrom(p);
+  const hit = raycaster.intersectObjects(bricks, true)[0];
+  return hit ? brickOf(hit.object) : null;
+}
+function aimPoint(p) {
+  castFrom(p);
+  const hit = raycaster.intersectObjects([...bricks, baseplate], true)[0];
+  return hit ? hit.point : raycaster.ray.intersectPlane(groundPlane, new THREE.Vector3()) || new THREE.Vector3();
+}
+function targetFor(p, u) {
+  const { fw, fd } = foot(u.shape, u.rot), pt = aimPoint(p);
+  const x = clamp(Math.round(pt.x + GX / 2 - fw / 2), 0, GX - fw), z = clamp(Math.round(pt.z + GZ / 2 - fd / 2), 0, GZ - fd);
+  let y = 0;
+  for (let i = 0; i < fw; i++) for (let j = 0; j < fd; j++) y = Math.max(y, colTop(x + i, z + j));
+  return { x, y, z, fw, fd, ok: y < GY };
+}
+
+// Landing ghost (where the held brick will snap)
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false }));
+ghost.add(new THREE.LineSegments(new THREE.EdgesGeometry(ghost.geometry), new THREE.LineBasicMaterial({ color: 0x1f2024, transparent: true, opacity: 0.5 })));
+ghost.visible = false; scene.add(ghost);
+
+// ---------- UI ----------
+const $ = (id) => document.getElementById(id);
+const sel = { shape: "2x4", color: "red", rot: 1 };
+const tray = $("tray"), guidePanel = $("guide");
+function shapeIcon(id) {
+  if (id === "wheel") return `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#2a2b2f"/><circle cx="15" cy="15" r="6" fill="currentColor"/></svg>`;
+  const { w, d } = SHAPES[id], u = 10, vw = d * u, vh = w * u;
+  let s = `<svg width="${vw + 2}" height="${vh + 2}" viewBox="-1 -1 ${vw + 2} ${vh + 2}"><rect width="${vw}" height="${vh}" rx="2" fill="currentColor" stroke="rgba(0,0,0,.2)"/>`;
+  if (id === "slope") s += `<rect y="${u}" width="${vw}" height="${vh - u}" fill="rgba(255,255,255,.35)"/>`;
+  for (let i = 0; i < d; i++) for (let j = 0; j < w; j++) {
+    if (id === "slope" && j > 0) continue;
+    s += `<circle cx="${i * u + u / 2}" cy="${j * u + u / 2}" r="3.1" fill="rgba(255,255,255,.4)" stroke="rgba(0,0,0,.15)"/>`;
+  }
+  return s + "</svg>";
+}
+for (const id of Object.keys(SHAPES)) {
+  const b = document.createElement("button");
+  b.dataset.shape = id; b.innerHTML = shapeIcon(id) + `<span>${SHAPES[id].label}</span>`;
+  // Mouse: press on a tray brick to pick it up, drag it into the scene, release to drop.
+  b.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); mouse.p = { x: e.clientX, y: e.clientY }; selectShape(id); startNew("mouse"); });
+  $("shapes").append(b);
+}
+for (const [id, hex] of Object.entries(COLORS)) {
+  const b = document.createElement("button");
+  b.dataset.color = id; b.title = COLOR_NAMES[id] || id; b.innerHTML = `<i style="background:${hex}"></i>`;
+  b.onclick = () => selectColor(id);
+  $("colors").append(b);
+}
+function selectShape(id) { sel.shape = id; if (grab) swapHeld(id, grab.obj.userData.color); document.querySelectorAll("[data-shape]").forEach((b) => b.classList.toggle("sel", b.dataset.shape === id)); }
+function selectColor(id) {
+  sel.color = id; document.documentElement.style.setProperty("--brick", COLORS[id]);
+  document.querySelectorAll("[data-color]").forEach((b) => b.classList.toggle("sel", b.dataset.color === id));
+  if (grab) swapHeld(grab.obj.userData.shape, id);
+}
+// Rebuild the brick in hand with a new shape/color, keeping its spot and turn.
+function swapHeld(shape, color) {
+  const g = grab.obj, u = g.userData;
+  if (u.shape === shape && u.color === color) return;
+  const ns = makeBrick(shape, color, u.rot);
+  ns.position.copy(g.position); ns.userData.inner.rotation.y = u.inner.rotation.y;
+  scene.remove(g); scene.add(ns); grab.obj = ns; grab.target = null;
+  if (grab.home) Object.assign(grab.home, { shape, color });
+}
+selectShape(sel.shape); selectColor(sel.color);
+
+let toastT;
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1600); }
+const statusEl = $("status");
+function setStatus(text, cls = "") { if (statusEl.textContent !== text) statusEl.textContent = text; statusEl.className = "pill " + cls; }
+const overPanel = (p) => { const el = p && document.elementFromPoint(p.x, p.y); return !!el?.closest(".panel, .bottom, #driveHud"); };
+const buttonAt = (p) => { const el = p && document.elementFromPoint(p.x, p.y); return el?.closest("button") || null; };
+
+// ---------- Grab: pick up, carry, snap ----------
+function startNew(src, from = "tray") {
+  if (mode !== "build" || grab) return;
+  emit("pickNew", { from });
+  const g = makeBrick(sel.shape, sel.color, sel.rot);
+  scene.add(g);
+  grab = { obj: g, src, existing: false, t0: performance.now() };
+  const p = cursorOf(src);
+  if (p) posFor({ ...g.userData, ...targetFor(p, g.userData) }, g.position).setY(5);
+}
+function beginGrab(src, p) {
+  if (mode !== "build" || grab) return;
+  const btn = buttonAt(p);
+  if (btn) { if (btn.dataset.shape) { selectShape(btn.dataset.shape); startNew(src); } else btn.click(); return; }
+  if (overPanel(p) || document.elementFromPoint(p.x, p.y)?.closest("#exitAsk, #tutDone, #start")) return; // dialogs block the scene
+  const b = pickBrick(p);
+  if (b) {
+    detachBrick(b);
+    grab = { obj: b, src, existing: true, home: { ...b.userData }, t0: performance.now() };
+    emit("pickExisting");
+    b.userData.anim = null;
+  } else if (addMode === "tray") {
+    if (performance.now() - (beginGrab.hintT || 0) > 4000) { toast("Tray-only mode: pick new bricks from the tray"); beginGrab.hintT = performance.now(); }
+  } else if (src === "hand") addHold = { t0: performance.now() }; // becomes a brick if the pinch is held
+  else startNew(src, "plate");
+}
+function updateGrab() {
+  if (!grab) { ghost.visible = false; tray.classList.remove("trash"); guidePanel.classList.remove("trash"); return; }
+  const p = cursorOf(grab.src); if (!p) return;
+  const trash = overPanel(p);
+  tray.classList.toggle("trash", trash); guidePanel.classList.toggle("trash", trash);
+  const g = grab.obj, t = targetFor(p, g.userData);
+  ghost.visible = !trash;
+  ghost.scale.set(t.fw - 0.02, BH, t.fd - 0.02);
+  posFor({ ...g.userData, ...t }, ghost.position);
+  ghost.material.color.set(t.ok ? 0xffffff : 0xff5a4f);
+  const hover = ghost.position.clone(); hover.y += 1.1 + Math.sin(performance.now() / 180) * 0.06;
+  if (trash) hover.y += 1.5;
+  g.position.lerp(hover, 0.35);
+  const inner = g.userData.inner, want = g.userData.rot * PI / 2;
+  let diff = ((want - inner.rotation.y) % (2 * PI) + 3 * PI) % (2 * PI) - PI;
+  inner.rotation.y += diff * 0.3;
+  grab.target = t; grab.trash = trash;
+}
+function endGrab() {
+  if (!grab) return;
+  if (!grab.target) updateGrab(); // released before a frame ran
+  const { obj, existing, home, target, trash } = grab;
+  grab = null; ghost.visible = false; tray.classList.remove("trash"); guidePanel.classList.remove("trash");
+  if (trash || !target) { scene.remove(obj); if (existing) { toast("Brick removed"); emit("remove"); } refreshGuide(); return; }
+  if (!target.ok) {
+    if (existing) { Object.assign(obj.userData, home); setRot(obj, home.rot); posFor(obj.userData, obj.position); addBrick(obj); }
+    else scene.remove(obj);
+    toast("Too tall — no room there"); return;
+  }
+  Object.assign(obj.userData, { x: target.x, y: target.y, z: target.z });
+  setRot(obj, obj.userData.rot);
+  dropIn(obj, obj.position.y);
+  addBrick(obj);
+  emit("place", { existing });
+  if (!existing) { sel.rot = obj.userData.rot; lastAddT = performance.now(); }
+  refreshGuide();
+}
+function cancelGrab() {
+  if (!grab) return;
+  const { obj, existing, home } = grab;
+  grab = null; ghost.visible = false; tray.classList.remove("trash"); guidePanel.classList.remove("trash");
+  if (existing) { Object.assign(obj.userData, home); setRot(obj, home.rot); posFor(obj.userData, obj.position); addBrick(obj); }
+  else scene.remove(obj);
+}
+function rotateBrick() {
+  emit("rotate");
+  sel.rot = (sel.rot + 1) % 4;
+  if (grab) grab.obj.userData.rot = (grab.obj.userData.rot + 1) % 4; // updateGrab eases the turn
+}
+function deleteAt(p) {
+  const b = pickBrick(p);
+  if (b) { disposeBrick(b); toast("Brick removed"); refreshGuide(); emit("remove"); }
+}
+$("rotBtn").onclick = rotateBrick;
+function setAddMode(m) {
+  addMode = m; addHold = null;
+  $("addModeBtn").textContent = m === "hold" ? "＋ Add: hold pinch on plate" : "＋ Add: tray only";
+  try { localStorage.setItem("brickAddMode", m); } catch {}
+}
+$("addModeBtn").onclick = () => { setAddMode(addMode === "hold" ? "tray" : "hold"); toast(addMode === "hold" ? "Hold a pinch on the plate to add a brick" : "New bricks only from the tray"); };
+setAddMode(addMode);
+
+// ---------- Build guide ----------
+let guideOn = true, guideStep = -1, guideGhost = null, autoTimer = null;
+function matches(b, s) {
+  const [shape, color, x, y, z, rot] = s, u = b.userData;
+  if (u.shape !== shape || u.color !== color || u.x !== x || u.y !== y || u.z !== z) return false;
+  if (shape === "slope") return u.rot === rot;
+  if (shape === "wheel" || SHAPES[shape].w === SHAPES[shape].d) return true;
+  return u.rot % 2 === rot % 2;
+}
+const isDone = (s) => bricks.some((b) => matches(b, s));
+function describe(s) { const [shape, color] = s; return `${SHAPES[shape].label} ${shape === "slope" || shape === "wheel" ? "" : "brick"} · ${COLOR_NAMES[color] || color}`; }
+function refreshGuide() {
+  const done = BLUEPRINT.filter(isDone).length;
+  $("bar").style.width = (done / BLUEPRINT.length) * 100 + "%";
+  const step = BLUEPRINT.findIndex((s) => !isDone(s));
+  if (guideGhost && (step !== guideStep || !guideOn)) { scene.remove(guideGhost); guideGhost = null; }
+  const prevStep = guideStep; guideStep = step;
+  $("guideBtn").textContent = guideOn ? "Guide: on" : "Guide: off";
+  if (tut.on) { if (guideGhost) { scene.remove(guideGhost); guideGhost = null; } guideStep = -2; return; }
+  if (!guideOn) { $("stepText").textContent = "Free build"; $("stepSub").textContent = `${bricks.length} bricks placed · ${done}/${BLUEPRINT.length} match the car`; return; }
+  if (step < 0) { $("stepText").textContent = "Car complete! 🎉"; $("stepSub").textContent = "Hit Drive to take it for a spin."; return; }
+  const s = BLUEPRINT[step];
+  $("stepText").textContent = `Step ${step + 1} / ${BLUEPRINT.length}: ${describe(s)}`;
+  $("stepSub").textContent = "Pinch it from the tray and drop it on the glowing outline.";
+  if (!guideGhost) {
+    const [shape, color, x, y, z, rot] = s;
+    guideGhost = makeBrick(shape, color, rot);
+    const gm = new THREE.MeshBasicMaterial({ color: COLORS[color], transparent: true, opacity: 0.4, depthWrite: false });
+    guideGhost.traverse((o) => { if (o.isMesh) { o.material = gm; o.castShadow = false; } });
+    guideGhost.userData.brick = false;
+    Object.assign(guideGhost.userData, { x, y, z });
+    posFor({ shape, rot, x, y, z }, guideGhost.position);
+    scene.add(guideGhost);
+  }
+  if (!grab && step !== prevStep) { selectShape(s[0]); selectColor(s[1]); sel.rot = s[5]; }
+}
+$("guideBtn").onclick = () => { guideOn = !guideOn; guideStep = -2; refreshGuide(); };
+$("clearBtn").onclick = () => { stopAuto(); [...bricks].forEach(disposeBrick); guideStep = -2; refreshGuide(); toast("Baseplate cleared"); };
+function stopAuto() { clearInterval(autoTimer); autoTimer = null; $("autoBtn").textContent = "Auto-build"; }
+$("autoBtn").onclick = () => {
+  if (autoTimer) return stopAuto();
+  const queue = BLUEPRINT.filter((s) => !isDone(s));
+  if (!queue.length) return toast("Already built!");
+  $("autoBtn").textContent = "Stop";
+  autoTimer = setInterval(() => {
+    const s = queue.shift();
+    if (!s) { stopAuto(); return; }
+    const [shape, color, x, y, z, rot] = s;
+    if (cellsOf({ shape, rot, x, y, z }).some((k) => occ.has(k))) toast("Skipped a step — spot is taken");
+    else placeBrick(shape, color, rot, x, y, z);
+    refreshGuide();
+  }, 170);
+};
+
+// ---------- Drive mode ----------
+const car = new THREE.Group(); scene.add(car);
+const drive = { h: 0, v: 0 };
+function enterDrive() {
+  if (!bricks.length) return toast("Build something first");
+  stopAuto(); if (grab) { scene.remove(grab.obj); grab = null; }
+  mode = "drive"; document.body.classList.add("drive");
+  const box = new THREE.Box3(); bricks.forEach((b) => box.expandByObject(b));
+  const c = box.getCenter(new THREE.Vector3());
+  car.position.set(c.x, 0, c.z); car.rotation.set(0, 0, 0);
+  bricks.forEach((b) => { b.userData.anim = null; posFor(b.userData, b.position); car.attach(b); });
+  Object.assign(drive, { h: 0, v: 0 });
+  baseplate.visible = plateStuds.visible = ghost.visible = false; road.visible = true;
+  if (guideGhost) guideGhost.visible = false;
+  if (!bricks.some((b) => b.userData.shape === "wheel")) toast("No wheels? It'll slide like a sled 🛷");
+}
+function exitDrive() {
+  mode = "build"; document.body.classList.remove("drive");
+  bricks.forEach((b) => { scene.attach(b); b.rotation.set(0, 0, 0); posFor(b.userData, b.position); if (b.userData.spin) b.userData.spin.rotation.z = 0; });
+  car.position.set(0, 0, 0); car.rotation.set(0, 0, 0);
+  baseplate.visible = plateStuds.visible = true; road.visible = false;
+  sun.position.set(8, 16, 10); sun.target.position.set(0, 0, 0);
+  cam.theta = view.theta - 0.6; cam.zoom = view.zoom * 1.4; // swoop back in
+  if (guideGhost) guideGhost.visible = true;
+}
+$("driveBtn").onclick = enterDrive;
+$("exitDrive").onclick = exitDrive;
+const keys = {};
+addEventListener("keydown", (e) => {
+  keys[e.key.toLowerCase()] = true;
+  if (mode === "drive") { if (e.key === "Escape") exitDrive(); return; }
+  if (e.key === "r" || e.key === "R") rotateBrick();
+  if ((e.key === "m" || e.key === "M") && mouse.p) toggleRadial(mouse.p);
+  if (e.key === "f") setView("front");
+  if (e.key === "t") setView("top");
+  if (e.key === "q") { view.theta -= PI / 8; emit("view"); }
+  if (e.key === "e") { view.theta += PI / 8; emit("view"); }
+  const n = parseInt(e.key); if (n >= 1 && n <= 7) selectShape(Object.keys(SHAPES)[n - 1]);
+});
+addEventListener("keyup", (e) => (keys[e.key.toLowerCase()] = false));
+function updateDrive(dt, hand) {
+  const gas = keys.arrowup || keys.w || hand.gas, back = keys.arrowdown || keys.s || hand.back;
+  let steer = keys.arrowleft || keys.a ? 1 : keys.arrowright || keys.d ? -1 : hand.steer;
+  drive.v += ((gas ? 12 : 0) - (back ? 12 : 0)) * dt;
+  drive.v *= 1 - 0.9 * dt;
+  drive.v = clamp(drive.v, -6, 20);
+  drive.h += steer * dt * 2 * clamp(drive.v / 5, -1, 1);
+  car.rotation.y = drive.h;
+  car.position.x += Math.cos(drive.h) * drive.v * dt;
+  car.position.z -= Math.sin(drive.h) * drive.v * dt;
+  for (const b of bricks) if (b.userData.spin) b.userData.spin.rotation.z -= (drive.v * dt) / 0.72;
+  const dir = new THREE.Vector3(Math.cos(drive.h), 0, -Math.sin(drive.h));
+  const chase = 15 * Math.max(1, 1.5 / camera.aspect);
+  const want = car.position.clone().addScaledVector(dir, -chase).add(new THREE.Vector3(0, chase * 0.45, 0));
+  camera.position.lerp(want, 0.06);
+  camera.lookAt(car.position.clone().add(new THREE.Vector3(0, 1.5, 0)));
+  sun.position.copy(car.position).add(new THREE.Vector3(8, 16, 10)); sun.target.position.copy(car.position);
+  $("speed").textContent = Math.round(Math.abs(drive.v) * 6) + " km/h";
+}
+
+// ---------- Mouse input ----------
+const mouse = { p: null, orbit: null };
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+let swallowClick = false;
+addEventListener("pointerdown", (e) => {
+  if (mode !== "build" || e.button !== 0 || grab) return;
+  const p = { x: e.clientX, y: e.clientY }, it = menuHit(p);
+  const inRadial = menu.radial && Math.hypot(p.x - menu.radial.x, p.y - menu.radial.y) <= RADIAL_R;
+  if (!it && !inRadial) return;
+  e.preventDefault(); e.stopPropagation(); swallowClick = true;
+  setTimeout(() => (swallowClick = false), 400); // only the click that belongs to this press
+  if (it) applyItem(it);
+}, true);
+addEventListener("click", (e) => { if (swallowClick) { swallowClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+canvas.addEventListener("pointerdown", (e) => {
+  mouse.p = { x: e.clientX, y: e.clientY };
+  if (mode !== "build") return;
+  if (e.button === 2) return deleteAt(mouse.p);
+  if (e.button !== 0) return;
+  if (e.shiftKey) { mouse.orbit = { x: e.clientX, y: e.clientY, t: view.theta, ph: view.phi }; return; }
+  const item = menuHit(mouse.p); // canvas only receives clicks outside the panels
+  if (item) return applyItem(item);
+  if (menu.radial) { menu.radial = null; return; }
+  beginGrab("mouse", mouse.p);
+});
+addEventListener("pointermove", (e) => {
+  mouse.p = { x: e.clientX, y: e.clientY };
+  if (mouse.orbit) { emit("view"); view.theta = mouse.orbit.t - (e.clientX - mouse.orbit.x) / W * 4; view.phi = clamp(mouse.orbit.ph + (e.clientY - mouse.orbit.y) / H * 2, 0.15, 1.35); }
+});
+addEventListener("pointerup", () => { mouse.orbit = null; if (grab?.src === "mouse") endGrab(); });
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); view.zoom = clamp(view.zoom * (1 + e.deltaY * 0.001), 0.45, 1.6); emit("view"); }, { passive: false });
+$("viewL").onclick = () => { view.theta -= PI / 6; emit("view"); };
+$("viewR").onclick = () => { view.theta += PI / 6; emit("view"); };
+document.querySelectorAll("[data-view]").forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+$("spinBtn").onclick = () => { turntable = !turntable; $("spinBtn").classList.toggle("sel", turntable); };
+
+// ---------- Hand tracking ----------
+const video = $("video");
+let landmarker = null, lastVideoTime = -1, twoHand = null;
+// ?test feeds simulated hands through the same pipeline (see brickTest at the end)
+const testMode = new URLSearchParams(location.search).has("test");
+let testHands = null;
+const handMode = () => !!(landmarker || testHands);
+const role = () => ({ seen: false, lms: null, cur: null, pinch: false, mpinch: false, ratio: 1, size: 0, o: null });
+const hands = { builder: role(), helper: role() };
+const cursorOf = (src) => (src === "hand" ? hands.builder.cur : mouse.p);
+// Map a mirrored normalized landmark to the screen, with a little gain so you don't need to reach the frame edges.
+const GAIN = 1.45;
+function handToScreen(lm) { return { x: (((1 - lm.x) - 0.5) * GAIN + 0.5) * W, y: ((lm.y - 0.5) * GAIN + 0.5) * H }; }
+const PINCH_ON = 0.33, PINCH_OFF = 0.5;
+function track(r, lms) {
+  const ev = {};
+  if (!lms) { if (r.pinch) ev.end = true; Object.assign(r, { seen: false, lms: null, cur: null, w: null, pinch: false, mpinch: false, fist: false, open: false, pT: null, mT: null }); return ev; }
+  const ar = video.videoWidth / video.videoHeight || 16 / 9;
+  const d = (a, b) => Math.hypot((lms[a].x - lms[b].x) * ar, lms[a].y - lms[b].y);
+  const palm = d(0, 9);
+  const tips = [[8, 6], [12, 10], [16, 14], [20, 18]];
+  r.fist = tips.every(([t, j]) => d(0, t) < d(0, j));
+  r.ratio = d(4, 8) / palm;
+  r.open = tips.every(([t, j]) => d(0, t) > d(0, j) * 1.12) && r.ratio > 0.55;
+  const mratio = d(4, 12) / palm;
+  const was = r.pinch, mwas = r.mpinch;
+  // Debounce: a pinch must hold ~60ms to start and be open ~90ms to end, so tracking flicker can't fire it.
+  const now = performance.now();
+  const rawPinch = !r.fist && (was ? r.ratio < PINCH_OFF : r.ratio < PINCH_ON);
+  if (rawPinch !== was) { r.pT ??= now; if (now - r.pT >= (rawPinch ? 60 : 90)) { r.pinch = rawPinch; r.pT = null; } } else r.pT = null;
+  const rawM = !r.fist && !r.pinch && (mwas ? mratio < PINCH_OFF : mratio < PINCH_ON);
+  if (rawM !== mwas) { r.mT ??= now; if (now - r.mT >= (rawM ? 80 : 60)) { r.mpinch = rawM; r.mT = null; } } else r.mT = null;
+  if (r.pinch && !was) ev.start = true;
+  if (!r.pinch && was) ev.end = true;
+  if (r.mpinch && !mwas) ev.mstart = true;
+  const p = handToScreen({ x: (lms[4].x + lms[8].x) / 2, y: (lms[4].y + lms[8].y) / 2 });
+  p.x = clamp(p.x, 0, W); p.y = clamp(p.y, 0, H);
+  r.cur = r.cur ? { x: r.cur.x + (p.x - r.cur.x) * 0.5, y: r.cur.y + (p.y - r.cur.y) * 0.5 } : p;
+  r.seen = true; r.lms = lms; r.w = handToScreen(lms[0]);
+  return ev;
+}
+// Rightmost hand builds, the other is the helper — but once assigned, each hand keeps its role by
+// following its wrist frame to frame, so reaching across the palette doesn't swap them.
+function assignHands(ls, b, h, now) {
+  const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+  if (ls.length === 2) {
+    assignHands.both = now;
+    if (b.w && h.w) {
+      const keep = dist(ls[0].w, b.w) + dist(ls[1].w, h.w) <= dist(ls[1].w, b.w) + dist(ls[0].w, h.w);
+      return keep ? [ls[0].l, ls[1].l] : [ls[1].l, ls[0].l];
+    }
+    ls.sort((p, q) => q.w.x - p.w.x);
+    return [ls[0].l, ls[1].l];
+  }
+  if (ls.length === 1) {
+    // Just lost one of two hands: stay with whichever role it was; a lone hand soon becomes the builder.
+    if (now - (assignHands.both || 0) < 800 && b.w && h.w && dist(ls[0].w, h.w) < dist(ls[0].w, b.w)) return [null, ls[0].l];
+    return [ls[0].l, null];
+  }
+  return [null, null];
+}
+function processHands(now) {
+  let res;
+  if (testHands) res = { landmarks: testHands };
+  else {
+    if (!landmarker || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+    lastVideoTime = video.currentTime;
+    res = landmarker.detectForVideo(video, now);
+  }
+  const b = hands.builder, h = hands.helper;
+  const [bl, hl] = assignHands((res.landmarks || []).map((l) => ({ l, w: handToScreen(l[0]) })), b, h, now);
+  const be = track(b, bl), he = track(h, hl);
+
+  const hdt = Math.min(0.1, (now - (processHands.t || now)) / 1000); processHands.t = now;
+  if (mode === "build") {
+    // Fist held ~0.45s toggles the radial quick menu at the hand.
+    if (b.seen && b.fist && !grab) {
+      b.fistT = (b.fistT || 0) + hdt;
+      if (b.fistT > 0.45 && !b.fistFired) { b.fistFired = true; toggleRadial(b.cur); }
+    } else { b.fistT = 0; b.fistFired = false; }
+    // Open other hand = palette that follows it.
+    if (h.seen && h.open && !h.pinch) {
+      const pts = [0, 5, 9, 13, 17].map((i) => handToScreen(h.lms[i]));
+      const cx = pts.reduce((a, p) => a + p.x, 0) / 5, cy = pts.reduce((a, p) => a + p.y, 0) / 5;
+      const sz = Math.hypot(pts[0].x - pts[2].x, pts[0].y - pts[2].y);
+      menu.palette = menu.palette ? { ...menu.palette, x: menu.palette.x + (cx - menu.palette.x) * 0.5, y: menu.palette.y + (cy - menu.palette.y) * 0.5, s: sz, on: true }
+        : { x: cx, y: cy, s: sz, vis: 0, on: true };
+    } else if (menu.palette) menu.palette.on = false;
+
+    const item = be.start && !grab ? menuHit(b.cur) : null;
+    const inRadial = !!(menu.radial && b.cur && Math.hypot(b.cur.x - menu.radial.x, b.cur.y - menu.radial.y) <= RADIAL_R);
+    if (item) applyItem(item);
+    else if (be.start && menu.radial && !inRadial) { menu.radial = null; }
+    else if (be.start && inRadial) { /* pinch on the menu backdrop: ignore */ }
+    else if (be.start) beginGrab("hand", b.cur);
+    if (be.start) emit("pinch");
+    if (addHold) {
+      if (!b.pinch || twoHand || grab) addHold = null;
+      else if (now - addHold.t0 > HOLD_ADD * 1000 && now - lastAddT > ADD_COOLDOWN * 1000) { addHold = null; startNew("hand", "plate"); }
+    }
+    if (be.end && grab?.src === "hand") endGrab();
+    if (be.mstart && !grab) deleteAt(b.cur);
+    // Both hands pinching = grab the whole scene: spread/squeeze zooms, twist rotates, move together pans.
+    if (b.pinch && h.pinch && !twoHand) {
+      if (grab?.src === "hand" && now - grab.t0 < 600) cancelGrab();
+      if (!grab) {
+        const dx = b.cur.x - h.cur.x, dy = b.cur.y - h.cur.y;
+        twoHand = { d: Math.hypot(dx, dy), a: Math.atan2(dy, dx), mx: (b.cur.x + h.cur.x) / 2, my: (b.cur.y + h.cur.y) / 2,
+          theta: view.theta, zoom: view.zoom, target: view.target.clone() };
+        h.o = null; menu.radial = null;
+      }
+    }
+    if (twoHand && !(b.pinch && h.pinch)) { twoHand = null; h.o = null; }
+    if (twoHand) addHold = null;
+    if (twoHand) {
+      const dx = b.cur.x - h.cur.x, dy = b.cur.y - h.cur.y, d = Math.hypot(dx, dy);
+      let da = Math.atan2(dy, dx) - twoHand.a; da = ((da + 3 * PI) % (2 * PI)) - PI;
+      view.zoom = twoHand.zoom * (twoHand.d / Math.max(d, 20));
+      view.theta = twoHand.theta - da * 1.2;
+      const r = view.base * view.zoom, scale = (2 * r * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / H;
+      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).setY(0).normalize();
+      const fwd = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), right);
+      const mx = (b.cur.x + h.cur.x) / 2 - twoHand.mx, my = (b.cur.y + h.cur.y) / 2 - twoHand.my;
+      view.target.copy(twoHand.target).addScaledVector(right, -mx * scale).addScaledVector(fwd, my * scale);
+      turntable = false; $("spinBtn").classList.remove("sel");
+    }
+    if (he.start && !twoHand) h.o = { x: h.cur.x, y: h.cur.y, t: now, theta: view.theta, phi: view.phi, moved: false };
+    if (h.pinch && h.o && !twoHand) {
+      const dx = h.cur.x - h.o.x, dy = h.cur.y - h.o.y;
+      if (Math.hypot(dx, dy) > 25) h.o.moved = true;
+      if (h.o.moved) { view.theta = h.o.theta - dx / W * 4; view.phi = clamp(h.o.phi + dy / H * 2, 0.15, 1.35); }
+    }
+    if (he.end && h.o) { if (!h.o.moved && now - h.o.t < 400) rotateBrick(); h.o = null; }
+  }
+  // In drive mode pinch is the gas pedal, but a pinch that starts on a button still presses it.
+  if (mode === "drive" && be.start) { const btn = buttonAt(b.cur); if (btn) { b.usedPinch = true; btn.click(); } }
+  if (be.end) b.usedPinch = false;
+  document.querySelectorAll("button.hh").forEach((x) => x.classList.remove("hh"));
+  if (b.cur && !grab) buttonAt(b.cur)?.classList.add("hh");
+}
+
+async function startCamera() {
+  const btn = $("camBtn"), err = $("err");
+  btn.disabled = true; btn.textContent = "Loading hand model…"; err.textContent = "";
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" }, audio: false });
+    video.srcObject = stream; await video.play();
+    const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+    const opts = (delegate) => ({
+      baseOptions: { modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task", delegate },
+      runningMode: "VIDEO", numHands: 2, minHandDetectionConfidence: 0.6, minTrackingConfidence: 0.5,
+    });
+    try { landmarker = await HandLandmarker.createFromOptions(vision, opts("GPU")); }
+    catch { landmarker = await HandLandmarker.createFromOptions(vision, opts("CPU")); }
+    document.body.classList.add("cam");
+    $("start").remove();
+    maybeTutorial("hand");
+    setHint();
+  } catch (e) {
+    console.error(e);
+    btn.disabled = false; btn.textContent = "Try again";
+    err.textContent = e.name === "NotAllowedError" ? "Camera permission was denied — you can still use the mouse." : "Could not start camera: " + e.message;
+  }
+}
+$("camBtn").onclick = startCamera;
+$("mouseBtn").onclick = () => { $("start").remove(); setHint(); maybeTutorial("mouse"); };
+function setHint() {
+  $("hint").textContent = landmarker
+    ? "Pinch a tray brick (or hold a pinch on the plate) · move · release to snap · thumb+middle pinch removes · other hand: pinch-drag turns view, quick pinch rotates brick"
+    : "Drag bricks from the tray · drag placed bricks to move them · right-click removes · R rotates · M opens quick menu · Shift-drag / Q E turns view · scroll zooms";
+}
+
+// ---------- Tutorial (required on first use) ----------
+const tut = { on: false, mode: "hand", i: 0, steps: [], mem: {}, passing: false, prevAdd: "hold" };
+const plateSpot = (cx, cz, r = 46) => () => { const v = new THREE.Vector3(cx - GX / 2 + 0.5, 0, cz - GZ / 2 + 0.5).project(camera);
+  const x = ((v.x + 1) / 2) * W, y = ((1 - v.y) / 2) * H; return { x: x - r, y: y - r, w: r * 2, h: r * 2 }; };
+const brickSpot = () => { const b = bricks[bricks.length - 1]; if (!b) return null;
+  const v = b.getWorldPosition(new THREE.Vector3()).project(camera); const x = ((v.x + 1) / 2) * W, y = ((1 - v.y) / 2) * H;
+  return { x: x - 44, y: y - 44, w: 88, h: 88 }; };
+const HAND_STEPS = [
+  { id: "see", ill: "✋", cls: "wave", title: "Show your hand", text: "Hold your right hand up in front of the camera, palm facing it, about an arm's length away.",
+    poll: (m, dt) => (hands.builder.seen ? (m.t = (m.t || 0) + dt) : (m.t = 0)) > 0.6 },
+  { id: "pinch", ill: "🤏", cls: "pinch", title: "Pinch", text: "Touch your thumb and index fingertips together, then open them. The ring at your fingers closes when you pinch.",
+    on: (e, d, m) => e === "pinch" && ++m.n >= 2, init: (m) => (m.n = 0), progress: (m) => `${m.n}/2 pinches` },
+  { id: "pickTray", ill: "🤏", cls: "pinch", title: "Pick up a brick", text: "Move your fingers onto the highlighted 2×4 brick in the tray and pinch to pick it up. Keep pinching!",
+    spot: '[data-shape="2x4"]', init: () => { selectShape("2x4"); selectColor("red"); sel.rot = 1; },
+    on: (e, d) => e === "pickNew" && d.from === "tray" },
+  { id: "drop", ill: "👇", title: "Drop it on the plate", text: "Still pinching, move over the green plate. The outline shows where it lands. Open your fingers to snap it onto the studs.",
+    spot: plateSpot(7.5, 4.5, 60), on: (e, d) => e === "place" && !d.existing, backTo: "pickTray" },
+  { id: "move", ill: "↔️", title: "Move a brick", text: "Pinch the brick you just placed, carry it somewhere else and let go.",
+    spot: brickSpot, on: (e, d) => e === "place" && d.existing },
+  { id: "add", ill: "⏳", cls: "pinch", title: "Add a brick on the plate", text: "Pinch over an empty spot on the plate and HOLD until the green ring fills. A quick pinch adds nothing, so you never add bricks by accident.",
+    spot: plateSpot(12, 7), on: (e, d, m) => (e === "pickNew" && d.from === "plate" ? (m.got = true, false) : e === "place" && !d.existing && m.got) },
+  { id: "fist", ill: "✊", cls: "squeeze", title: "Open the quick menu", text: "Make a fist and hold it for a moment. A blue ring fills, then the quick menu opens.",
+    on: (e) => e === "radialOpen" },
+  { id: "menuColor", ill: "🎨", title: "Pick a color", text: "Open your hand, move to any color on the outer ring and pinch it. Shapes are on the inner ring; the yellow button rotates.",
+    on: (e, d) => e === "menuPick" && d.kind === "color", init: () => { if (!menu.radial && hands.builder.cur) toggleRadial(hands.builder.cur); } },
+  { id: "palette", ill: "🖐️", cls: "wave", title: "Palette hand", text: "Now raise your OTHER hand, open, beside the first. A palette of colors and shapes follows it. Pinch one with your building hand.",
+    init: () => (menu.radial = null), on: (e, d, m) => e === "menuPick" && !menu.radial && m.saw, poll: (m) => { if (menu.palette && menu.palette.vis > 0.5) m.saw = true; return false; } },
+  { id: "view", ill: "🙌", title: "Move the 3D view", text: "Pinch with BOTH hands at once, then spread them apart to zoom or twist them to rotate the view.",
+    init: (m) => { m.z = view.zoom; m.t = view.theta; },
+    poll: (m) => !!twoHand && (Math.abs(view.zoom - m.z) > 0.15 || Math.abs(view.theta - m.t) > 0.35) },
+  { id: "delete", ill: "✌️", title: "Remove a brick", text: "Point at a brick and touch your thumb to your MIDDLE finger. (You can also drop a brick you're holding back onto the tray.)",
+    spot: brickSpot, on: (e) => e === "remove", init: () => { if (!bricks.length) placeBrick("2x2", "blue", 0, 8, 0, 4); } },
+];
+const MOUSE_STEPS = [
+  { id: "mDrag", ill: "🖱️", title: "Drag a brick onto the plate", text: "Press on the highlighted 2×4 brick in the tray, drag it over the green plate and let go to snap it on.",
+    spot: '[data-shape="2x4"]', init: () => { selectShape("2x4"); selectColor("red"); sel.rot = 1; }, on: (e, d) => e === "place" && !d.existing },
+  { id: "mMove", ill: "↔️", title: "Move a brick", text: "Drag the brick you placed to a new spot.", spot: brickSpot, on: (e, d) => e === "place" && d.existing },
+  { id: "mRotate", ill: "⟳", title: "Rotate", text: "Press R (or the Rotate brick button) to turn the next brick 90°.", spot: "#rotBtn", on: (e) => e === "rotate" },
+  { id: "mMenu", ill: "🎨", title: "Quick menu", text: "Point at the scene and press M to open the quick menu, then click a color.",
+    on: (e, d) => e === "menuPick" && d.kind === "color" },
+  { id: "mView", ill: "🧭", title: "Look around in 3D", text: "Use the view buttons below, scroll to zoom, or Shift-drag to orbit. Try it a few times.",
+    spot: ".views", on: (e, d, m) => e === "view" && ++m.n >= 3, init: (m) => (m.n = 0) },
+  { id: "mDelete", ill: "🗑️", title: "Remove a brick", text: "Right-click a brick to remove it.", spot: brickSpot, on: (e) => e === "remove",
+    init: () => { if (!bricks.length) placeBrick("2x2", "blue", 0, 8, 0, 4); } },
+];
+const CHEAT = {
+  hand: ["🤏 Pinch a tray brick → carry → open to drop", "⏳ Hold a pinch on the plate → new brick", "✌️ Thumb + middle on a brick → remove",
+    "✊ Hold a fist → quick menu", "🖐️ Open your other hand → palette", "🙌 Pinch both hands → zoom / twist / pan"],
+  mouse: ["Drag from the tray → drop on the plate", "Drag a placed brick to move it", "R rotates · M quick menu", "Right-click removes", "Scroll zooms · Shift-drag orbits · view buttons"],
+};
+const tutDone = () => { try { return localStorage.getItem("brickTutorialDone") === "1"; } catch { return false; } };
+function startTutorial(m) {
+  if (mode === "drive") exitDrive();
+  stopAuto(); cancelGrab(); menu.radial = null;
+  document.body.classList.remove("tut-finished"); $("exitAsk").hidden = true;
+  Object.assign(tut, { on: true, mode: m, i: 0, steps: m === "hand" ? HAND_STEPS : MOUSE_STEPS, passing: false, prevAdd: addMode });
+  setAddMode("hold"); [...bricks].forEach(disposeBrick); setView("3d");
+  document.body.classList.add("tutorial");
+  $("coach").hidden = false; $("tutDone").hidden = true;
+  $("coachDots").innerHTML = tut.steps.map(() => "<i></i>").join("");
+  enterStep();
+}
+function enterStep() {
+  const st = tut.steps[tut.i]; tut.mem = {};
+  st.init?.(tut.mem);
+  $("coachStep").textContent = `Tutorial · step ${tut.i + 1} of ${tut.steps.length}`;
+  $("coachTitle").textContent = st.title; $("coachText").textContent = st.text;
+  const ill = $("coachIll"); ill.textContent = st.ill; ill.className = "coach-ill " + (st.cls || "");
+  [...$("coachDots").children].forEach((d, k) => (d.className = k < tut.i ? "done" : k === tut.i ? "cur" : ""));
+  $("coach").classList.remove("passed");
+  refreshGuide();
+}
+function passStep() {
+  tut.passing = true; $("coach").classList.add("passed");
+  setTimeout(() => {
+    tut.passing = false; tut.i++;
+    if (tut.i >= tut.steps.length) return finishTutorial();
+    enterStep();
+  }, 900);
+}
+function finishTutorial() {
+  $("coach").hidden = true; $("spot").hidden = true;
+  $("cheat").innerHTML = CHEAT[tut.mode].map((c) => `<li>${c}</li>`).join("");
+  $("tutDone").hidden = false; document.body.classList.add("tut-finished");
+}
+// finished = passed every step (remembered); otherwise the user exited early and it shows again next visit
+function closeTutorial(finished = true) {
+  if (finished) try { localStorage.setItem("brickTutorialDone", "1"); } catch {}
+  tut.on = false; document.body.classList.remove("tutorial", "tut-finished");
+  $("tutDone").hidden = $("exitAsk").hidden = $("coach").hidden = $("spot").hidden = true;
+  [...bricks].forEach(disposeBrick); menu.radial = null; setAddMode(tut.prevAdd); setView("3d");
+  guideOn = true; guideStep = -2; refreshGuide();
+  toast(finished ? "Follow the build guide to make the car" : "Tutorial closed — replay it anytime with ? Tutorial");
+}
+$("tutFinish").onclick = () => closeTutorial(true);
+$("tutExit").onclick = () => { cancelGrab(); addHold = null; $("exitAsk").hidden = false; };
+$("exitKeep").onclick = () => { $("exitAsk").hidden = true; };
+$("exitYes").onclick = () => closeTutorial(false);
+$("tutBtn").onclick = () => startTutorial(handMode() ? "hand" : "mouse");
+emit = (type, data = {}) => {
+  if (!tut.on || tut.passing || !$("exitAsk").hidden) return;
+  const st = tut.steps[tut.i];
+  if (st.on?.(type, data, tut.mem)) passStep();
+};
+function updateTutorial(dt) {
+  if (!tut.on || tut.passing || tut.i >= tut.steps.length || !$("exitAsk").hidden) return;
+  const st = tut.steps[tut.i];
+  if (st.poll?.(tut.mem, dt)) return passStep();
+  if (st.progress) $("coachText").textContent = st.text + "  (" + st.progress(tut.mem) + ")";
+  // "Drop" step: if the brick was dropped back on the tray, go back to picking one up
+  if (st.backTo && !grab && !bricks.length) { tut.i = tut.steps.findIndex((x) => x.id === st.backTo); enterStep(); return; }
+  let r = null;
+  if (typeof st.spot === "string") { const el = document.querySelector(st.spot); if (el) { const b = el.getBoundingClientRect(); r = { x: b.x - 6, y: b.y - 6, w: b.width + 12, h: b.height + 12 }; } }
+  else if (st.spot) r = st.spot();
+  if (st.id === "pickTray" && grab) r = null;
+  const sp = $("spot"); sp.hidden = !r;
+  if (r) Object.assign(sp.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+}
+const maybeTutorial = (m) => { if (!tutDone()) startTutorial(m); };
+
+// ---------- Overlay ----------
+// ---------- Hand menus: fist radial menu + palette on the other hand ----------
+const RADIAL_R = 185;
+const menu = { radial: null, palette: null, hover: null, dwell: 0 };
+function toggleRadial(p) {
+  if (menu.radial) { menu.radial = null; return; }
+  emit("radialOpen");
+  menu.radial = { x: clamp(p.x, RADIAL_R, W - RADIAL_R), y: clamp(p.y, RADIAL_R, H - RADIAL_R), t: performance.now(), open: 0 };
+}
+function menuItems() {
+  const items = [], shapes = Object.keys(SHAPES), colors = Object.keys(COLORS);
+  if (menu.radial) {
+    const { x, y } = menu.radial, k = menu.radial.open;
+    items.push({ kind: "rotate", x, y, r: 28 });
+    shapes.forEach((id, i) => { const a = -PI / 2 + (i / shapes.length) * 2 * PI;
+      items.push({ kind: "shape", id, x: x + Math.cos(a) * 92 * k, y: y + Math.sin(a) * 92 * k, r: 28 }); });
+    colors.forEach((id, i) => { const a = -PI / 2 + ((i + 0.5) / colors.length) * 2 * PI;
+      items.push({ kind: "color", id, x: x + Math.cos(a) * 152 * k, y: y + Math.sin(a) * 152 * k, r: 23 }); });
+  }
+  const pal = menu.palette;
+  if (pal && pal.vis > 0.05) {
+    const R = clamp(pal.s * 2.2, 115, 210) * (0.7 + 0.3 * pal.vis);
+    colors.forEach((id, i) => { const a = -PI * 0.93 + (i / (colors.length - 1)) * PI * 0.8;
+      items.push({ kind: "color", id, x: pal.x + Math.cos(a) * R, y: pal.y + Math.sin(a) * R, r: 21, a: pal.vis }); });
+    shapes.forEach((id, i) => { const a = PI * 0.04 + (i / (shapes.length - 1)) * PI * 0.62;
+      items.push({ kind: "shape", id, x: pal.x + Math.cos(a) * R * 1.3, y: pal.y + Math.sin(a) * R * 1.3, r: 26, a: pal.vis }); });
+  }
+  return items;
+}
+function menuHit(p) {
+  if (!p) return null;
+  let best = null, bd = Infinity;
+  for (const it of menuItems()) { const d = Math.hypot(it.x - p.x, it.y - p.y); if (d < it.r + 8 && d < bd) { best = it; bd = d; } }
+  return best;
+}
+function applyItem(it) {
+  if (it.kind === "shape") { selectShape(it.id); toast(SHAPES[it.id].label + " selected"); }
+  else if (it.kind === "color") { selectColor(it.id); toast((COLOR_NAMES[it.id] || it.id) + " selected"); }
+  else { rotateBrick(); toast("Rotated"); }
+  if (menu.radial) menu.radial.t = performance.now();
+  emit("menuPick", { kind: it.kind, id: it.id });
+}
+// While holding a brick, hover it over a menu item to dip it in that color/shape.
+function updateMenus(dt) {
+  if (menu.radial) {
+    menu.radial.open += (1 - menu.radial.open) * 0.25;
+    if (performance.now() - menu.radial.t > 9000) menu.radial = null;
+  }
+  if (menu.palette) {
+    menu.palette.vis += ((menu.palette.on ? 1 : 0) - menu.palette.vis) * 0.2;
+    if (!menu.palette.on && menu.palette.vis < 0.03) menu.palette = null;
+  }
+  const p = grab ? cursorOf(grab.src) : handMode() && hands.builder.seen ? hands.builder.cur : mouse.p;
+  const hit = mode === "build" ? menuHit(p) : null;
+  const same = hit && menu.hover && hit.kind === menu.hover.kind && hit.id === menu.hover.id;
+  if (!same) { menu.hover = hit; menu.dwell = 0; menu.dwellDone = false; }
+  if (hit && grab && hit.kind !== "rotate" && !menu.dwellDone) {
+    menu.dwell += dt;
+    if (menu.dwell > 0.45) { applyItem(hit); menu.dwellDone = true; }
+  }
+}
+function drawShapeIcon(ctx, id, x, y, color) {
+  ctx.save(); ctx.translate(x, y);
+  if (id === "wheel") {
+    ctx.fillStyle = "#2a2b2f"; ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(0, 0, 6, 0, 7); ctx.fill();
+  } else {
+    const { w, d } = SHAPES[id], u = Math.min(9, 36 / Math.max(w, d)), bw = d * u, bh = w * u;
+    ctx.fillStyle = color; ctx.strokeStyle = "rgba(0,0,0,.25)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 2); ctx.fill(); ctx.stroke();
+    if (id === "slope") { ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.fillRect(-bw / 2, -bh / 2 + u, bw, bh - u); }
+    ctx.fillStyle = "rgba(255,255,255,.45)";
+    for (let i = 0; i < d; i++) for (let j = 0; j < w; j++) {
+      if (id === "slope" && j > 0) continue;
+      ctx.beginPath(); ctx.arc(-bw / 2 + i * u + u / 2, -bh / 2 + j * u + u / 2, u * 0.3, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function drawMenus() {
+  if (mode !== "build") return;
+  const ctx = octx;
+  if (menu.radial) {
+    const { x, y, open } = menu.radial;
+    ctx.save(); ctx.globalAlpha = open;
+    ctx.fillStyle = "rgba(255,255,255,.82)"; ctx.shadowColor = "rgba(60,40,10,.18)"; ctx.shadowBlur = 30;
+    ctx.beginPath(); ctx.arc(x, y, RADIAL_R * open, 0, 7); ctx.fill();
+    ctx.shadowBlur = 0; ctx.strokeStyle = "rgba(31,32,36,.08)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, y, 122 * open, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
+  for (const it of menuItems()) {
+    const hov = menu.hover && menu.hover.kind === it.kind && menu.hover.id === it.id;
+    const selected = (it.kind === "shape" && it.id === sel.shape) || (it.kind === "color" && it.id === sel.color);
+    const r = it.r * (hov ? 1.18 : 1);
+    ctx.save(); ctx.globalAlpha = it.a ?? menu.radial?.open ?? 1;
+    ctx.shadowColor = "rgba(0,0,0,.18)"; ctx.shadowBlur = 8;
+    if (it.kind === "color") {
+      ctx.fillStyle = COLORS[it.id]; ctx.beginPath(); ctx.arc(it.x, it.y, r, 0, 7); ctx.fill();
+      ctx.shadowBlur = 0; ctx.strokeStyle = "#fff"; ctx.lineWidth = 3; ctx.stroke();
+    } else {
+      ctx.fillStyle = it.kind === "rotate" ? "#f5c518" : "#fff"; ctx.beginPath(); ctx.arc(it.x, it.y, r, 0, 7); ctx.fill();
+      ctx.shadowBlur = 0;
+      if (it.kind === "shape") drawShapeIcon(ctx, it.id, it.x, it.y, COLORS[sel.color]);
+      else { ctx.fillStyle = "#1f2024"; ctx.font = "700 22px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("⟳", it.x, it.y + 1); }
+    }
+    if (selected) { ctx.strokeStyle = "#1f2024"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(it.x, it.y, r + 5, 0, 7); ctx.stroke(); }
+    if (hov) {
+      const label = it.kind === "shape" ? SHAPES[it.id].label : it.kind === "color" ? COLOR_NAMES[it.id] || it.id : "Rotate";
+      ctx.font = "700 12px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      const tw = ctx.measureText(label).width + 14;
+      ctx.fillStyle = "#1f2024"; ctx.beginPath(); ctx.roundRect(it.x - tw / 2, it.y + r + 8, tw, 20, 10); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.fillText(label[0].toUpperCase() + label.slice(1), it.x, it.y + r + 12);
+      if (grab && menu.dwell > 0 && !menu.dwellDone && it.kind !== "rotate") { // dip progress
+        ctx.strokeStyle = "#f39c12"; ctx.lineWidth = 4; ctx.beginPath();
+        ctx.arc(it.x, it.y, r + 9, -PI / 2, -PI / 2 + (menu.dwell / 0.45) * 2 * PI); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  if (twoHand && hands.builder.cur && hands.helper.cur) {
+    const a = hands.builder.cur, c = hands.helper.cur;
+    ctx.save(); ctx.strokeStyle = "rgba(31,111,209,.7)"; ctx.lineWidth = 3; ctx.setLineDash([8, 8]);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(c.x, c.y); ctx.stroke(); ctx.setLineDash([]);
+    const label = "Spread = zoom · twist = rotate · move = pan";
+    ctx.font = "700 12px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const tw = ctx.measureText(label).width + 18;
+    const mx = clamp((a.x + c.x) / 2, tw / 2 + 8, W - tw / 2 - 8), my = clamp((a.y + c.y) / 2 - 26, 20, H - 20);
+    ctx.fillStyle = "#1f6fd1"; ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 12, tw, 24, 12); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.fillText(label, mx, my); ctx.restore();
+  }
+  if (addHold && hands.builder.cur) {
+    const p = hands.builder.cur, now = performance.now();
+    const k = Math.min(1, (now - addHold.t0) / (HOLD_ADD * 1000));
+    const cooling = now - lastAddT < ADD_COOLDOWN * 1000;
+    ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = "rgba(47,158,68,.25)";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 24, 0, 7); ctx.stroke();
+    ctx.strokeStyle = cooling ? "#9ba1a8" : "#2f9e44";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 24, -PI / 2, -PI / 2 + k * 2 * PI); ctx.stroke();
+    ctx.fillStyle = ctx.strokeStyle; ctx.font = "800 16px system-ui"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("+", p.x + 34, p.y - 22); ctx.restore();
+  }
+  // fist charging ring
+  const b = hands.builder;
+  if (b.seen && b.fist && b.fistT > 0.05 && !b.fistFired) {
+    ctx.strokeStyle = "#1f6fd1"; ctx.lineWidth = 4; ctx.beginPath();
+    ctx.arc(b.cur.x, b.cur.y, 26, -PI / 2, -PI / 2 + Math.min(1, b.fistT / 0.45) * 2 * PI); ctx.stroke();
+  }
+}
+
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawOverlay() {
+  octx.clearRect(0, 0, W, H);
+  for (const [name, r] of Object.entries(hands)) {
+    if (!r.seen) continue;
+    const pts = r.lms.map(handToScreen);
+    octx.lineWidth = 3; octx.lineCap = "round";
+    octx.strokeStyle = name === "builder" ? "rgba(31,32,36,.28)" : "rgba(31,111,209,.3)";
+    octx.beginPath();
+    for (const [a, b] of BONES) { octx.moveTo(pts[a].x, pts[a].y); octx.lineTo(pts[b].x, pts[b].y); }
+    octx.stroke();
+    const holding = name === "builder" && grab?.src === "hand";
+    const col = r.mpinch ? "#d9302c" : holding ? "#f39c12" : name === "builder" ? "#1f2024" : "#1f6fd1";
+    const rad = r.pinch ? 9 : 9 + clamp((r.ratio - PINCH_ON) / 0.6, 0, 1) * 20;
+    octx.strokeStyle = col; octx.lineWidth = 3;
+    octx.beginPath(); octx.arc(r.cur.x, r.cur.y, rad, 0, 7); octx.stroke();
+    if (r.pinch || r.mpinch) { octx.fillStyle = col; octx.beginPath(); octx.arc(r.cur.x, r.cur.y, 4, 0, 7); octx.fill(); }
+  }
+}
+
+// ---------- Main loop ----------
+let last = performance.now();
+refreshGuide();
+function loop(now) {
+  requestAnimationFrame(loop); // schedule first so one bad frame can never freeze the app
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  processHands(now);
+  if (mode === "build") {
+    updateBuildCamera(dt);
+    updateGrab();
+    updateMenus(dt);
+    updateTutorial(dt);
+    for (const b of bricks) {
+      const a = b.userData.anim; if (!a) continue;
+      a.t = Math.min(1, a.t + dt / 0.28);
+      const e = 1 - Math.pow(1 - a.t, 3);
+      b.position.y = a.from + (a.to - a.from) * e;
+      if (a.t >= 1) b.userData.anim = null;
+    }
+    if (guideGhost) guideGhost.traverse((o) => o.isMesh && (o.material.opacity = 0.25 + Math.sin(now / 250) * 0.15));
+    const hb = hands.builder;
+    if (twoHand) setStatus("Moving the view", "live");
+    else if (grab) setStatus("Holding a brick", "hold");
+    else if (handMode()) setStatus(hb.seen ? "Pinch to pick up" : "Show your hand", "live");
+    else setStatus("Mouse mode");
+  } else {
+    const hb = hands.builder;
+    updateDrive(dt, { gas: hb.pinch && !hb.usedPinch, back: hb.mpinch, steer: hb.cur ? -clamp((hb.cur.x / W - 0.5) * 2.4, -1, 1) : 0 });
+    setStatus(handMode() ? "Pinch = gas · thumb+middle = reverse · move hand to steer" : "Arrow keys / WASD to drive", "live");
+  }
+  drawOverlay();
+  drawMenus();
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+if (testMode) {
+  let errors = [];
+  addEventListener("error", (e) => errors.push(e.message));
+  // Simple upright hand (wrist at 0,0, palm length 1) with poses for each gesture.
+  const OPEN = [[0,0],[-.35,-.15],[-.6,-.35],[-.8,-.55],[-.95,-.75],[-.3,-.9],[-.33,-1.3],[-.35,-1.55],[-.37,-1.8],[-.05,-1],[-.05,-1.45],[-.05,-1.72],
+    [-.05,-1.98],[.2,-.95],[.22,-1.35],[.23,-1.6],[.24,-1.82],[.42,-.82],[.46,-1.12],[.48,-1.32],[.5,-1.5]];
+  const pose = (name) => {
+    const P = OPEN.map((p) => [...p]);
+    if (name === "pinch") { P[4] = [P[8][0] + 0.04, P[8][1] + 0.04]; P[3] = [-0.6, -1.4]; }
+    if (name === "mpinch") { P[8] = [-0.75, -1.65]; P[7] = [-0.6, -1.5]; P[4] = [P[12][0] - 0.04, P[12][1] + 0.04]; P[3] = [-0.4, -1.5]; }
+    if (name === "fist") {
+      [[6,[-.33,-1.1]],[7,[-.33,-.8]],[8,[-.3,-.55]],[10,[-.05,-1.15]],[11,[-.05,-.85]],[12,[-.05,-.6]],[14,[.22,-1.1]],[15,[.2,-.8]],[16,[.2,-.55]],
+       [18,[.46,-1]],[19,[.42,-.7]],[20,[.4,-.5]],[4,[0,-.7]],[3,[-.3,-.6]]].forEach(([i, p]) => (P[i] = p));
+    }
+    return P;
+  };
+  // Place a hand so its thumb–index midpoint (the cursor) lands on screen point (sx, sy).
+  const toLandmarks = (sx, sy, name = "open", S = 0.11) => {
+    const P = pose(name), mx = (P[4][0] + P[8][0]) / 2, my = (P[4][1] + P[8][1]) / 2, ar = 16 / 9;
+    const nx = 1 - ((sx / W - 0.5) / GAIN + 0.5), ny = (sy / H - 0.5) / GAIN + 0.5;
+    return P.map(([x, y]) => ({ x: nx - ((x - mx) * S) / ar, y: ny + (y - my) * S, z: 0 }));
+  };
+  const toScreen = (v) => { v.project(camera); return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H }; };
+  window.brickTest = {
+    begin() {
+      $("start")?.remove(); testHands = []; setHint();
+      if (tut.on || !$("tutDone").hidden) { tut.on = false; document.body.classList.remove("tutorial", "tut-finished"); $("exitAsk").hidden = true; $("coach").hidden = $("spot").hidden = $("tutDone").hidden = true; guideStep = -2; }
+      if (mode === "drive") exitDrive();
+      cancelGrab(); menu.radial = null; twoHand = null; addHold = null; setView("3d"); stopAuto(); setAddMode("hold");
+      Object.assign(cam, { theta: view.theta, phi: view.phi, zoom: view.zoom }); cam.target.copy(view.target);
+    },
+    set(list) { testHands = list.map((h) => toLandmarks(h.x, h.y, h.pose, h.s)); },
+    frames: (n = 8) => new Promise((r) => { let i = 0; const f = () => (++i >= n ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); }),
+    wait: (ms) => new Promise((r) => setTimeout(r, ms)),
+    items: () => menuItems().map(({ kind, id, x, y }) => ({ kind, id, x, y })),
+    brickAt: (i) => toScreen(bricks[i].getWorldPosition(new THREE.Vector3())),
+    cell: (x, z, y = 0) => toScreen(new THREE.Vector3(x - GX / 2 + 0.5, y * BH, z - GZ / 2 + 0.5)),
+    button: (sel) => { const r = document.querySelector(sel).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; },
+    state: () => ({
+      mode, bricks: bricks.length, list: bricks.map((b) => [b.userData.shape, b.userData.color, b.userData.x, b.userData.y, b.userData.z, b.userData.rot]),
+      held: grab ? { shape: grab.obj.userData.shape, color: grab.obj.userData.color, rot: grab.obj.userData.rot, existing: grab.existing } : null,
+      sel: { ...sel }, radial: !!menu.radial, palette: !!(menu.palette && menu.palette.vis > 0.5), twoHand: !!twoHand,
+      view: { theta: +view.theta.toFixed(3), phi: +view.phi.toFixed(3), zoom: +view.zoom.toFixed(3), target: view.target.toArray().map((v) => +v.toFixed(2)) },
+      turntable, speed: +drive.v.toFixed(2), heading: +drive.h.toFixed(2), status: statusEl.textContent, step: $("stepText").textContent,
+      builder: { pinch: hands.builder.pinch, mpinch: hands.builder.mpinch, fist: hands.builder.fist, open: hands.builder.open },
+      helper: { pinch: hands.helper.pinch, open: hands.helper.open }, errors: [...errors],
+    }),
+    resetErrors: () => (errors = []),
+    setAddMode, resetCooldown: () => (lastAddT = -1e9),
+    tutorial: (m) => { try { localStorage.removeItem("brickTutorialDone"); } catch {} startTutorial(m); },
+    tutState: () => ({ on: tut.on, i: tut.i, id: tut.steps[tut.i]?.id, n: tut.steps.length, done: !$("tutDone").hidden, saved: tutDone() }),
+    finishTutorial: closeTutorial, exitAsk: () => !$("exitAsk").hidden,
+  };
+}
+</script>
+</body>
+</html>
