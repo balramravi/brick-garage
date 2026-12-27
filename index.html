@@ -588,7 +588,7 @@ function endGrab() {
   if (!target.ok) {
     if (existing) { Object.assign(obj.userData, home); setRot(obj, home.rot); posFor(obj.userData, obj.position); addBrick(obj); }
     else scene.remove(obj);
-    toast("Too tall — no room there"); return;
+    toast("Too tall. No room there"); return;
   }
   Object.assign(obj.userData, { x: target.x, y: target.y, z: target.z });
   setRot(obj, obj.userData.rot);
@@ -671,7 +671,7 @@ $("autoBtn").onclick = () => {
     const s = queue.shift();
     if (!s) { stopAuto(); return; }
     const [shape, color, x, y, z, rot] = s;
-    if (cellsOf({ shape, rot, x, y, z }).some((k) => occ.has(k))) toast("Skipped a step — spot is taken");
+    if (cellsOf({ shape, rot, x, y, z }).some((k) => occ.has(k))) toast("Skipped a step. That spot is taken");
     else placeBrick(shape, color, rot, x, y, z);
     refreshGuide();
   }, 170);
@@ -934,7 +934,7 @@ async function startCamera() {
   } catch (e) {
     console.error(e);
     btn.disabled = false; btn.textContent = "Try again";
-    err.textContent = e.name === "NotAllowedError" ? "Camera permission was denied — you can still use the mouse." : "Could not start camera: " + e.message;
+    err.textContent = e.name === "NotAllowedError" ? "Camera permission was denied. You can still use the mouse." : "Could not start camera: " + e.message;
   }
 }
 $("camBtn").onclick = startCamera;
@@ -968,7 +968,7 @@ const HAND_STEPS = [
     spot: plateSpot(12, 7), on: (e, d, m) => (e === "pickNew" && d.from === "plate" ? (m.got = true, false) : e === "place" && !d.existing && m.got) },
   { id: "fist", ill: "✊", cls: "squeeze", title: "Open the quick menu", text: "Make a fist and hold it for a moment. A blue ring fills, then the quick menu opens.",
     on: (e) => e === "radialOpen" },
-  { id: "menuColor", ill: "🎨", title: "Pick a color", text: "Open your hand, move to any color on the outer ring and pinch it. Shapes are on the inner ring; the yellow button rotates.",
+  { id: "menuColor", ill: "🎨", title: "Pick a color", text: "Open your hand, move to any color on the outer ring and pinch it. Shapes are on the inner ring. The yellow button rotates.",
     on: (e, d) => e === "menuPick" && d.kind === "color", init: () => { if (!menu.radial && hands.builder.cur) toggleRadial(hands.builder.cur); } },
   { id: "palette", ill: "🖐️", cls: "wave", title: "Palette hand", text: "Now raise your OTHER hand, open, beside the first. A palette of colors and shapes follows it. Pinch one with your building hand.",
     init: () => (menu.radial = null), on: (e, d, m) => e === "menuPick" && !menu.radial && m.saw, poll: (m) => { if (menu.palette && menu.palette.vis > 0.5) m.saw = true; return false; } },
@@ -1037,7 +1037,7 @@ function closeTutorial(finished = true) {
   $("tutDone").hidden = $("exitAsk").hidden = $("coach").hidden = $("spot").hidden = true;
   [...bricks].forEach(disposeBrick); menu.radial = null; setAddMode(tut.prevAdd); setView("3d");
   guideOn = true; guideStep = -2; refreshGuide();
-  toast(finished ? "Follow the build guide to make the car" : "Tutorial closed — replay it anytime with ? Tutorial");
+  toast(finished ? "Follow the build guide to make the car" : "Tutorial closed. Replay it anytime with ? Tutorial");
 }
 $("tutFinish").onclick = () => closeTutorial(true);
 $("tutExit").onclick = () => { cancelGrab(); addHold = null; $("exitAsk").hidden = false; };
